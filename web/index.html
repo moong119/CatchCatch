@@ -1,0 +1,88 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CatchCatch</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <header>
+        <h1>CatchCatch</h1>
+        <p>그림을 그리고 AI에게 정답을 맞혀보세요!</p>
+    </header>
+
+    <main>
+        <section class="game-container">
+
+            <div class="prompt-header">
+                <h2>제시어 : <span id="prompt">사과</span></h2>
+                <button id="newPromptBtn">새 제시어 받기</button>
+            </div>
+
+            <p>아래 그림판에 제시어를 그려보세요.</p>
+
+            <canvas id="drawingCanvas" width="700" height="400"></canvas>
+
+            <div class="drawing-settings">
+
+                <div class="brush-control">
+                    <label for="brushSize">펜 굵기</label>
+                    <input type="range" id="brushSize" min="1" max="30" value="5">
+                    <span id="brushSizeValue">5px</span>
+                </div>
+
+                <div class="color-control">
+                    <label for="penColor">펜 색상</label>
+                    <input type="color" id="penColor" value="#25283b">
+                </div>
+
+                <button id="eraserBtn">지우개</button>
+
+            </div>
+
+            <div class="button-container">
+                <button id="clearBtn">초기화</button>
+                <button id="undoBtn">실행 취소</button>
+                <button id="redoBtn">다시 실행</button>
+                <button id="saveBtn">그림 저장</button>
+                <button id="submitBtn">제출하기</button>
+            </div>
+        </section>
+
+        <section class="result-container">
+            <h2>AI 예측 결과</h2>
+            <div id="result">
+                그림을 제출하면 결과가 표시됩니다.
+            </div>
+        </section>
+
+        <section class="history-container">
+            <h2>이전 기록 (<span id="historyCount">0</span>개)</h2>
+
+            <div class="history-search">
+                <input
+                    type="text"
+                    id="historySearch"
+                    placeholder="제시어 검색 (예: 사과)"
+                >
+            </div>
+
+            <button id="deleteAllHistoryBtn">전체 기록 삭제</button>
+
+            <div id="history">
+                아직 기록이 없습니다.
+            </div>
+        </section>
+    </main>
+
+    <script src="js/canvas.js"></script>
+    <script src="js/prompt.js"></script>
+    <script src="js/result.js"></script>
+    <script src="js/history.js"></script>
+    <script src="js/app.js"></script>
+
+</body>
+</html>
