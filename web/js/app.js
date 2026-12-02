@@ -27,31 +27,20 @@ function hasDrawing() {
 }
 
 // 흰색 배경이 적용된 제출 이미지 생성
+// 캔버스는 고해상도(2배)로 그리지만 제출은 논리 크기(700×400)로 줄여 보낸다
 function createSubmissionImage() {
-    const exportCanvas = document.createElement("canvas");
-
-    exportCanvas.width = drawingCanvas.width;
-    exportCanvas.height = drawingCanvas.height;
-
-    const exportCtx = exportCanvas.getContext("2d");
-
-    exportCtx.fillStyle = "#ffffff";
-    exportCtx.fillRect(
-        0,
-        0,
-        exportCanvas.width,
-        exportCanvas.height
-    );
-
-    exportCtx.drawImage(drawingCanvas, 0, 0);
-
-    return exportCanvas.toDataURL("image/png");
+    return exportCanvasImage();
 }
 
 // 제출 버튼
 submitBtn.addEventListener("click", () => {
     if (isSubmitting) {
         return;
+    }
+
+    // 전체화면에서 제출하면 결과가 아래에 표시되므로 먼저 전체화면을 끈다
+    if (window.CatchFullscreen && window.CatchFullscreen.isActive()) {
+        window.CatchFullscreen.exit();
     }
 
     // 빈 그림 제출 방지
