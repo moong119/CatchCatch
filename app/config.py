@@ -1,6 +1,6 @@
 """환경 변수로 받는 설정값.
 
-로컬 개발:  STORAGE_BACKEND=memory, JWT_SECRET=아무_긴_문자열
+로컬 개발:  run_local.ps1 실행 (STORAGE_BACKEND=file, SERVE_WEB=1)
 Lambda 배포: STORAGE_BACKEND=dynamodb, USERS_TABLE=doodle-users,
              JWT_SECRET_PARAM=/catchcatch/jwt-secret (SSM SecureString)
 """
@@ -19,6 +19,8 @@ class Settings:
     token_ttl_minutes: int
     allowed_origins: tuple
     aws_region: str
+    serve_web: bool
+    local_data_dir: str
 
 
 @lru_cache
@@ -33,6 +35,8 @@ def get_settings() -> Settings:
         token_ttl_minutes=int(os.getenv("TOKEN_TTL_MINUTES", "720")),
         allowed_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
         aws_region=os.getenv("AWS_REGION", "ap-northeast-2"),
+        serve_web=os.getenv("SERVE_WEB", "0") == "1",
+        local_data_dir=os.getenv("LOCAL_DATA_DIR", "local_data"),
     )
 
 

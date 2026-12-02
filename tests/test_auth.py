@@ -164,3 +164,18 @@ def test_dynamo_repository_conditional_create():
 
     with pytest.raises(UserAlreadyExists):
         repo.create("user01", "other-hash")
+
+
+def test_file_repository_keeps_users_after_restart(tmp_path):
+    from app.users import FileUserRepository
+
+    path = tmp_path / "users.json"
+    FileUserRepository(str(path)).create("user01", "hash-value")
+
+    # 새 객체(= 서버 재시작)로 읽어도 남아 있다
+    reopened = FileUserRepository(str(path))
+    assert reopened.exists("user01")
+    assert reopened.get_password_hash("user01") == "hash-value"
+
+    with pytest.raises(UserAlreadyExists):
+        reopened.create("user01", "other")
