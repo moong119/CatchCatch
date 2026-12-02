@@ -1,24 +1,77 @@
-
 * {
     box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }
 
 body {
     margin: 0;
     padding: 30px;
-    font-family: Arial, sans-serif;
+    padding-left: max(30px, env(safe-area-inset-left));
+    padding-right: max(30px, env(safe-area-inset-right));
+    font-family: Arial, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
     background-color: #f5f3ff;
     color: #25283b;
+    overflow-x: hidden;
 }
 
-header {
+img {
+    max-width: 100%;
+}
+
+/* ---------- 로그인 전에는 앱 화면을 감춘다 ---------- */
+body.auth-pending main,
+body.auth-pending .app-header,
+body.logged-out main,
+body.logged-out .app-header {
+    display: none;
+}
+
+/* ---------- 헤더 ---------- */
+.app-header {
+    max-width: 900px;
+    margin: 0 auto 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
     text-align: center;
-    margin-bottom: 30px;
 }
 
-header h1 {
+.app-header h1 {
     color: #7048e8;
     font-size: 36px;
+    margin: 0 0 8px;
+}
+
+.app-header p {
+    margin: 0;
+}
+
+.user-bar {
+    position: absolute;
+    right: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+}
+
+.user-bar[hidden] {
+    display: none;
+}
+
+.user-name strong {
+    color: #7048e8;
+}
+
+#logoutBtn {
+    padding: 7px 14px;
+    font-size: 13px;
 }
 
 main {
@@ -44,7 +97,8 @@ main {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 20px;
+    flex-wrap: wrap;
+    gap: 12px 20px;
     margin-bottom: 10px;
 }
 
@@ -54,33 +108,80 @@ main {
     margin: 0;
 }
 
-#newPromptBtn {
+#newPromptBtn,
+#fullscreenBtn {
     white-space: nowrap;
+}
+
+.rotate-hint {
+    display: none;
+    font-size: 13px;
+    color: #7048e8;
+    margin: 0;
+}
+
+/* ---------- 캔버스 ---------- */
+.canvas-stage {
+    width: 100%;
 }
 
 #drawingCanvas {
     display: block;
     width: 100%;
     height: auto;
+    aspect-ratio: 7 / 4;
     margin: 20px auto;
     border: 2px solid #d0c7f7;
     border-radius: 10px;
     background-color: white;
     cursor: crosshair;
     touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
 }
 
-/* 펜 설정 한 줄 배치 */
+#drawingCanvas.is-eraser {
+    cursor: cell;
+}
+
+/* ---------- 펜 설정 ---------- */
 .drawing-settings {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 25px;
+    gap: 16px 25px;
     flex-wrap: wrap;
     margin: 20px 0;
     padding: 15px;
     background-color: #f8f7ff;
     border-radius: 10px;
+}
+
+.tool-control {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+}
+
+.tool-btn {
+    padding: 8px 14px;
+    font-size: 14px;
+    background-color: #ffffff;
+    color: #7048e8;
+    border: 1px solid #c9bdf5;
+}
+
+.tool-btn:hover {
+    background-color: #efebff;
+}
+
+.tool-btn.is-active {
+    background-color: #7048e8;
+    color: #ffffff;
+    border-color: #7048e8;
 }
 
 .brush-control,
@@ -100,20 +201,48 @@ main {
     min-width: 40px;
 }
 
+.color-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.color-swatch {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px #d0c7f7;
+}
+
+.color-swatch:hover {
+    transform: scale(1.1);
+}
+
+.color-swatch.is-active {
+    box-shadow: 0 0 0 2px #7048e8;
+}
+
 #penColor {
-    width: 55px;
-    height: 35px;
+    width: 44px;
+    height: 32px;
     padding: 2px;
     border: 1px solid #ccc;
     border-radius: 6px;
     cursor: pointer;
 }
 
-#eraserBtn {
-    white-space: nowrap;
+.pen-only-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    color: #555;
+    cursor: pointer;
 }
 
-/* 그림 조작 버튼 */
+/* ---------- 버튼 ---------- */
 .button-container {
     display: flex;
     justify-content: center;
@@ -130,10 +259,33 @@ button {
     color: white;
     font-size: 15px;
     cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 button:hover {
     background-color: #5935c5;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible {
+    outline: 3px solid #b197fc;
+    outline-offset: 2px;
+}
+
+.btn-secondary {
+    background-color: #ffffff;
+    color: #7048e8;
+    border: 1px solid #7048e8;
+}
+
+.btn-secondary:hover {
+    background-color: #efebff;
 }
 
 #clearBtn {
@@ -152,7 +304,7 @@ button:hover {
     background-color: #237a4c;
 }
 
-/* 현재 AI 결과 영역 */
+/* ---------- 현재 AI 결과 영역 ---------- */
 .result-container {
     text-align: center;
 }
@@ -185,7 +337,7 @@ button:hover {
     color: #7048e8;
 }
 
-/* 이전 기록 검색창 */
+/* ---------- 이전 기록 ---------- */
 .history-search {
     margin: 15px 0;
 }
@@ -195,7 +347,7 @@ button:hover {
     padding: 12px 15px;
     border: 1px solid #d0c7f7;
     border-radius: 8px;
-    font-size: 15px;
+    font-size: 16px; /* 16px 미만이면 아이폰에서 입력 시 화면이 확대된다 */
     outline: none;
 }
 
@@ -203,7 +355,6 @@ button:hover {
     border-color: #7048e8;
 }
 
-/* 이전 기록 카드 */
 .history-card {
     display: flex;
     align-items: stretch;
@@ -303,20 +454,456 @@ button:hover {
     color: #888;
 }
 
-/* 모바일 화면 */
+/* 제시어별 통계 표는 좁은 화면에서 가로 스크롤 */
+#promptStatsTable {
+    -webkit-overflow-scrolling: touch;
+}
+
+/* ---------- 로그인 / 회원가입 ---------- */
+.auth-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 0;
+}
+
+.auth-screen[hidden] {
+    display: none;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 400px;
+    padding: 32px 28px;
+    background-color: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(112, 72, 232, 0.12);
+}
+
+.auth-logo {
+    margin: 0;
+    text-align: center;
+    color: #7048e8;
+    font-size: 32px;
+}
+
+.auth-subtitle {
+    margin: 8px 0 24px;
+    text-align: center;
+    color: #666;
+    font-size: 14px;
+}
+
+.auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    margin-bottom: 20px;
+    background-color: #f1edff;
+    border-radius: 10px;
+}
+
+.auth-tab {
+    padding: 10px;
+    background-color: transparent;
+    color: #7048e8;
+    font-weight: bold;
+}
+
+.auth-tab:hover {
+    background-color: #e5ddff;
+}
+
+.auth-tab.is-active {
+    background-color: #7048e8;
+    color: #ffffff;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+}
+
+.auth-form[hidden] {
+    display: none;
+}
+
+.auth-form label {
+    margin: 12px 0 6px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.auth-form input {
+    padding: 12px 14px;
+    border: 1px solid #d0c7f7;
+    border-radius: 8px;
+    font-size: 16px;
+    outline: none;
+}
+
+.auth-form input:focus {
+    border-color: #7048e8;
+}
+
+.auth-hint {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: #888;
+}
+
+.auth-message {
+    min-height: 20px;
+    margin: 14px 0 6px;
+    font-size: 13px;
+    color: #e05252;
+}
+
+.auth-message.is-success {
+    color: #2f9e63;
+}
+
+.auth-submit {
+    width: 100%;
+    margin-top: 4px;
+}
+
+.auth-mode-badge {
+    margin: 18px 0 0;
+    padding: 8px 10px;
+    font-size: 12px;
+    text-align: center;
+    color: #a36a00;
+    background-color: #fff6e0;
+    border-radius: 8px;
+}
+
+.auth-mode-badge[hidden] {
+    display: none;
+}
+
+/* ---------- 그림판 전체화면 ---------- */
+.game-container.is-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    padding: 10px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+    background-color: #f5f3ff;
+}
+
+/* 네이티브 전체화면일 때 배경 */
+.game-container:fullscreen {
+    background-color: #f5f3ff;
+}
+
+.game-container:-webkit-full-screen {
+    background-color: #f5f3ff;
+}
+
+body.drawing-fullscreen {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+.game-container.is-fullscreen .prompt-header {
+    flex: 0 0 auto;
+    margin: 0;
+    gap: 8px 12px;
+}
+
+.game-container.is-fullscreen .prompt-header h2 {
+    font-size: 20px;
+}
+
+.game-container.is-fullscreen .prompt-header button {
+    padding: 8px 14px;
+    font-size: 14px;
+}
+
+.game-container.is-fullscreen .canvas-guide,
+.game-container.is-fullscreen .rotate-hint,
+.game-container.is-fullscreen #promptCounter {
+    display: none !important;
+}
+
+/* 남은 공간을 캔버스가 차지하고, JS가 7:4 비율로 크기를 맞춘다 */
+.game-container.is-fullscreen .canvas-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.game-container.is-fullscreen #drawingCanvas {
+    margin: 0;
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: auto;
+}
+
+.game-container.is-fullscreen .drawing-settings {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 8px 10px;
+    gap: 8px 16px;
+}
+
+.game-container.is-fullscreen .tool-control {
+    width: auto;
+}
+
+.game-container.is-fullscreen .tool-btn {
+    padding: 6px 10px;
+}
+
+.game-container.is-fullscreen .button-container {
+    flex: 0 0 auto;
+    margin: 0;
+    gap: 8px;
+}
+
+.game-container.is-fullscreen .button-container button {
+    padding: 8px 16px;
+    font-size: 14px;
+}
+
+/* 키 작은 가로 화면(휴대폰 가로): 왼쪽 캔버스, 오른쪽 도구 막대 */
+@media (max-height: 500px) {
+    .game-container.is-fullscreen {
+        display: grid;
+        grid-template-columns: 1fr 170px;
+        grid-template-rows: auto 1fr auto;
+        gap: 6px 10px;
+    }
+
+    .game-container.is-fullscreen .prompt-header {
+        grid-column: 1;
+        grid-row: 1;
+        justify-content: flex-start;
+    }
+
+    .game-container.is-fullscreen .canvas-stage {
+        grid-column: 1;
+        grid-row: 2 / 4;
+    }
+
+    .game-container.is-fullscreen .drawing-settings {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        justify-content: flex-start;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    .game-container.is-fullscreen .button-container {
+        grid-column: 2;
+        grid-row: 3;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+    }
+
+    .game-container.is-fullscreen .button-container button {
+        padding: 6px 4px;
+        font-size: 12px;
+    }
+
+    .game-container.is-fullscreen #submitBtn {
+        grid-column: 1 / -1;
+    }
+
+    .game-container.is-fullscreen .drawing-settings {
+        padding: 6px;
+        gap: 8px;
+    }
+
+    .game-container.is-fullscreen .tool-control {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        width: 100%;
+    }
+
+    .game-container.is-fullscreen .tool-btn {
+        padding: 5px 2px;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    /* 좁은 막대에서는 "굵기", "색상" 글자를 숨기고 조절기만 보인다 */
+    .game-container.is-fullscreen .brush-control label,
+    .game-container.is-fullscreen .color-control > label {
+        display: none;
+    }
+
+    .game-container.is-fullscreen .brush-control {
+        gap: 6px;
+    }
+
+    .game-container.is-fullscreen .brush-control input {
+        width: 100%;
+        min-width: 0;
+        flex: 1;
+    }
+
+    .game-container.is-fullscreen #brushSizeValue {
+        min-width: 32px;
+        font-size: 12px;
+    }
+
+    .game-container.is-fullscreen .color-control {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .game-container.is-fullscreen .color-swatches {
+        justify-content: center;
+        gap: 4px;
+    }
+
+    .game-container.is-fullscreen .color-swatch {
+        width: 22px;
+        height: 22px;
+    }
+
+    .game-container.is-fullscreen #penColor {
+        width: 100%;
+        height: 26px;
+    }
+
+    .game-container.is-fullscreen .pen-only-control {
+        font-size: 12px;
+    }
+}
+
+/* ---------- 마우스가 없는 기기에서는 hover 효과 끄기 ---------- */
+@media (hover: none) {
+    button:hover {
+        background-color: #7048e8;
+    }
+
+    .btn-secondary:hover,
+    .tool-btn:hover {
+        background-color: #ffffff;
+    }
+
+    .tool-btn.is-active:hover {
+        background-color: #7048e8;
+    }
+
+    #clearBtn:hover,
+    .history-delete-btn:hover {
+        background-color: #e05252;
+    }
+
+    #submitBtn:hover {
+        background-color: #2f9e63;
+    }
+
+    .color-swatch:hover {
+        transform: none;
+    }
+}
+
+/* ---------- 태블릿 (세로) ---------- */
+@media (max-width: 900px) {
+    body {
+        padding: 20px;
+        padding-left: max(20px, env(safe-area-inset-left));
+        padding-right: max(20px, env(safe-area-inset-right));
+    }
+
+    .app-header {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .user-bar {
+        position: static;
+    }
+
+    /* 결과·기록의 70:30 배치를 위아래로 */
+    #result > div {
+        flex-direction: column !important;
+    }
+
+    .history-card {
+        flex-direction: column;
+    }
+
+    .history-image-area,
+    .history-prediction-area {
+        width: 100%;
+    }
+}
+
+/* 세로로 긴 휴대폰에서는 가로 회전 안내 */
+@media (max-width: 600px) and (orientation: portrait) {
+    .rotate-hint {
+        display: block;
+    }
+}
+
+/* ---------- 휴대폰 ---------- */
 @media (max-width: 600px) {
     body {
-        padding: 15px;
+        padding: 12px;
+        padding-left: max(12px, env(safe-area-inset-left));
+        padding-right: max(12px, env(safe-area-inset-right));
+    }
+
+    .app-header {
+        margin-bottom: 18px;
+    }
+
+    .app-header h1 {
+        font-size: 28px;
+    }
+
+    .app-header p {
+        font-size: 14px;
     }
 
     .game-container,
     .result-container,
     .history-container {
         padding: 15px;
+        border-radius: 12px;
+    }
+
+    #drawingCanvas {
+        margin: 12px auto;
     }
 
     .drawing-settings {
-        gap: 15px;
+        gap: 12px;
+        padding: 12px;
+    }
+
+    .tool-control {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
     }
 
     .brush-control {
@@ -329,33 +916,56 @@ button:hover {
     }
 
     .color-control {
-        flex: 1;
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .color-swatches {
+        gap: 5px;
+    }
+
+    .color-swatch {
+        width: 24px;
+        height: 24px;
     }
 
     .prompt-header {
         gap: 10px;
-        flex-wrap: wrap;
     }
 
     .prompt-header h2 {
+        width: 100%;
         font-size: 24px;
     }
 
-    #newPromptBtn {
+    #newPromptBtn,
+    #fullscreenBtn {
         padding: 10px 14px;
         font-size: 14px;
     }
 
-    #result > div {
-        flex-direction: column !important;
+    /* 버튼 5개를 2열 격자로, 제출은 한 줄 전체 */
+    .button-container {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
     }
 
-    .history-card {
-        flex-direction: column;
+    .button-container button {
+        padding: 12px 8px;
+        font-size: 14px;
     }
 
-    .history-image-area,
-    .history-prediction-area {
-        width: 100%;
+    #submitBtn {
+        grid-column: 1 / -1;
+    }
+
+    #result {
+        padding: 15px;
+    }
+
+    .auth-card {
+        padding: 26px 20px;
     }
 }

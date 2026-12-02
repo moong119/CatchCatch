@@ -13,8 +13,12 @@ const prompts = [
 const promptElement = document.getElementById("prompt");
 const newPromptBtn = document.getElementById("newPromptBtn");
 
-const PROMPT_STORAGE_KEY = "catchcatch_used_prompts";
-const PROMPT_ISSUE_COUNTS_KEY = "catchcatch_prompt_issue_counts";
+// 계정마다 제시어 사용 기록을 따로 저장한다
+const scopedPromptKey = (key) =>
+    window.CatchAuth ? window.CatchAuth.userScopedKey(key) : key;
+
+const PROMPT_STORAGE_KEY = scopedPromptKey("catchcatch_used_prompts");
+const PROMPT_ISSUE_COUNTS_KEY = scopedPromptKey("catchcatch_prompt_issue_counts");
 
 // 저장된 제시어 목록 불러오기
 function loadUsedPrompts() {

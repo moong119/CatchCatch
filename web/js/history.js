@@ -4,7 +4,10 @@ const historyCount = document.getElementById("historyCount");
 const deleteAllHistoryBtn = document.getElementById("deleteAllHistoryBtn");
 const historySearch = document.getElementById("historySearch");
 
-const STORAGE_KEY = "catchcatch_history";
+// 계정마다 기록을 따로 저장한다
+const STORAGE_KEY = window.CatchAuth
+    ? window.CatchAuth.userScopedKey("catchcatch_history")
+    : "catchcatch_history";
 
 let submissionHistory = JSON.parse(
     localStorage.getItem(STORAGE_KEY) || "[]"
