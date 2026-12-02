@@ -229,3 +229,5 @@ eval/data/
 *.zip
 __pycache__/
 .venv/
+
+local_data/

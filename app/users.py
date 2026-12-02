@@ -1,9 +1,13 @@
 """사용자 저장소.
 
 - DynamoUserRepository: 배포용 (DynamoDB doodle-users 테이블, PK user_id)
-- InMemoryUserRepository: 로컬 개발·테스트용
+- FileUserRepository: 로컬 개발용 (local_data/users.json, 서버를 껐다 켜도 계정 유지)
+- InMemoryUserRepository: 테스트용
 """
 
+import json
+import os
+import threading
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Protocol
@@ -40,6 +44,41 @@ class InMemoryUserRepository:
 
     def exists(self, user_id: str) -> bool:
         return user_id in self._users
+
+
+class FileUserRepository:
+    """로컬 개발용. JSON 파일 하나에 계정을 저장한다 (배포에는 쓰지 않는다)."""
+
+    def __init__(self, path: str) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+
+    def _load(self) -> dict:
+        try:
+            with open(self._path, encoding="utf-8") as file:
+                return json.load(file)
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+    def create(self, user_id: str, password_hash: str) -> None:
+        with self._lock:
+            users = self._load()
+            if user_id in users:
+                raise UserAlreadyExists(user_id)
+            users[user_id] = {"password_hash": password_hash, "created_at": _now()}
+
+            temp_path = self._path + ".tmp"
+            with open(temp_path, "w", encoding="utf-8") as file:
+                json.dump(users, file, ensure_ascii=False, indent=2)
+            os.replace(temp_path, self._path)
+
+    def get_password_hash(self, user_id: str) -> str | None:
+        user = self._load().get(user_id)
+        return user["password_hash"] if user else None
+
+    def exists(self, user_id: str) -> bool:
+        return user_id in self._load()
 
 
 class DynamoUserRepository:
@@ -90,5 +129,8 @@ def get_user_repository() -> UserRepository:
 
     if settings.storage_backend == "memory":
         return InMemoryUserRepository()
+
+    if settings.storage_backend == "file":
+        return FileUserRepository(os.path.join(settings.local_data_dir, "users.json"))
 
     return DynamoUserRepository(settings.users_table, settings.aws_region)
