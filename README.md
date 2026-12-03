@@ -30,6 +30,27 @@
 - 스크립트 실행이 막히면: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` 후 다시 실행
   (zip으로 받은 폴더라면 `Unblock-File .\run_local.ps1`도 필요할 수 있다)
 
+### Gemini API 키 넣기 (채점에 필요)
+
+1. https://aistudio.google.com/apikey 에서 키를 발급받는다.
+2. `local_data\gemini-api-key.txt` 파일을 만들고 **키 한 줄만** 넣는다. (`local_data/`는 git에 안 올라감)
+3. 서버를 껐다 다시 켠다 (`Ctrl + C` → `.\run_local.ps1`).
+
+- 키는 **절대 `web/` 폴더나 GitHub에 넣지 않는다.** 브라우저는 우리 서버만 부르고, 서버가 Gemini를 부른다.
+- 모델 바꾸기: 실행 전에 `$env:GEMINI_MODEL = "gemini-3.5-flash"` (기본값). 404 `ai_model_not_found`가 나면
+  https://ai.google.dev/gemini-api/docs/models 에서 지금 쓸 수 있는 이름으로 바꾼다.
+- 키 없이 화면 흐름만 보기: `$env:AI_PROVIDER = "fake"; .\run_local.ps1` (가짜 점수로 채점)
+
+### 채점 규칙 (서버 `app/judge.py`)
+
+- Gemini에는 **그림 + 제시어 목록 40개**만 보낸다. 지금 제시어가 뭔지는 보내지 않는다.
+- Gemini는 목록 안에서 서로 다른 3개와 각각의 점수(0~100)를 돌려준다.
+- **합격** = 1등이 제시어 **그리고** 단독 1등(공동 1등이면 불합격) **그리고** 50점 이상
+- 빈 그림 → 400 `empty_canvas`(AI 호출 안 함), 같은 계정이 똑같은 그림 다시 제출 → 400 `duplicate_drawing`
+- AI 답이 형식에 안 맞으면(3개가 아님·중복·목록 밖) 1번 다시 요청, 그래도 안 되면 502 `ai_invalid_output`
+- 시간 초과 504 `ai_timeout` · 키 없음 503 `ai_not_configured` · 사용량 초과 503 `ai_rate_limited`
+- 제시어 목록은 `prompts/labels_v1.json`, 지시문은 `prompts/classify_v1.txt`
+
 ### 프론트만 따로 열기 (백엔드 없이)
 
 ```bash
@@ -55,6 +76,12 @@ pytest -q
 | `POST /auth/login` | `{user_id, password}` 로그인 | 200 `{access_token, token_type, expires_in, user_id}` / 401 |
 | `GET /auth/me` | `Authorization: Bearer <토큰>` | 200 `{user_id}` / 401 |
 | `GET /health` | 상태 확인 | 200 `{status: "ok"}` |
+| `GET /prompts` | 제시어 목록 | 200 `{version, prompts:[{label, name}]}` |
+| `GET /prompt?exclude=cat,dog` | 무작위 제시어 1개 (이미 쓴 것 제외) | 200 `{label, name}` |
+| `POST /predict` 🔒 | `{image_base64, prompt_label}` 채점 | 200 `{request_id, passed, reason, message, top3:[{label,name,score}], ...}` / 400 / 502 / 503 / 504 |
+| `GET /users/me/history` 🔒 | 내 기록 (최신순) | 200 `{items:[...+image_url], count}` |
+| `DELETE /users/me/history/{request_id}` 🔒 | 기록 1개 삭제 | 200 `{deleted:1}` / 404 |
+| `DELETE /users/me/history` 🔒 | 내 기록 전부 삭제 | 200 `{deleted:n}` |
 
 - 아이디: 영문 소문자·숫자·밑줄 4~20자 / 비밀번호: 8~64자, 영문+숫자 포함
 - 오류 형식: `{"error": {"type": "...", "message": "..."}}`
@@ -69,11 +96,22 @@ pytest -q
 | `JWT_SECRET_PARAM` | SSM SecureString 이름 (예: `/catchcatch/jwt-secret`) |
 | `ALLOWED_ORIGINS` | S3 웹사이트 주소 (쉼표로 여러 개) |
 | `TOKEN_TTL_MINUTES` | 토큰 유효 시간, 기본 720 |
+| `GEMINI_API_KEY_PARAM` | SSM SecureString 이름 (예: `/catchcatch/gemini-api-key`) |
+| `GEMINI_MODEL` | 기본 `gemini-3.5-flash` |
+| `AI_TIMEOUT_SECONDS` | 기본 12 (Lambda 제한 시간은 30초 이상으로) |
+| `PASS_MIN_SCORE` | 기본 50 |
+| `DATA_BUCKET` | 그림·결과 저장 S3 버킷 (`users/{user_id}/{request_id}/drawing.png`, `result.json`) |
+| `REQUESTS_TABLE` | `doodle-requests` (PK `request_id`, TTL 속성 `expire_at`) |
+| `HASHES_TABLE` | `doodle-image-hashes` (PK `hash_key`) |
 
 - 핸들러: `app.main.handler`
-- `bcrypt`는 네이티브 라이브러리라 Lambda(Linux x86_64 / arm64)용으로 패키징해야 한다.
+- zip에 **`app/`와 함께 `prompts/` 폴더도 넣어야 한다** (제시어 목록·지시문을 거기서 읽음)
+- `bcrypt`, `Pillow`는 네이티브 라이브러리라 Lambda(Linux x86_64 / arm64)용으로 패키징해야 한다.
   예: `pip install -r app/requirements.txt --platform manylinux2014_x86_64 --only-binary=:all: -t package/`
-- Lambda 실행 역할 권한: `dynamodb:GetItem`, `dynamodb:PutItem` (doodle-users), `ssm:GetParameter` (JWT 키 1개)
+- Lambda 실행 역할 권한:
+  - `dynamodb:GetItem`, `PutItem`, `DeleteItem` (doodle-users, doodle-requests, doodle-image-hashes)
+  - `s3:GetObject`, `PutObject`, `DeleteObject` (`DATA_BUCKET/users/*`), `s3:ListBucket` (`DATA_BUCKET`)
+  - `ssm:GetParameter` (JWT 키, Gemini 키 2개) — SecureString이면 `kms:Decrypt`(기본 aws/ssm 키는 자동)
 
 ## 그림판 기능
 

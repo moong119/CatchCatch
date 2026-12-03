@@ -1,0 +1,170 @@
+{
+  "version": "labels_v1",
+  "description": "캐치캐치 제시어 목록. 이 파일 하나를 프론트·백엔드가 함께 쓴다 (GET /prompts).",
+  "labels": [
+    {
+      "id": "apple",
+      "ko": "사과"
+    },
+    {
+      "id": "banana",
+      "ko": "바나나"
+    },
+    {
+      "id": "car",
+      "ko": "자동차"
+    },
+    {
+      "id": "bicycle",
+      "ko": "자전거"
+    },
+    {
+      "id": "airplane",
+      "ko": "비행기"
+    },
+    {
+      "id": "train",
+      "ko": "기차"
+    },
+    {
+      "id": "boat",
+      "ko": "배",
+      "hint": "배 (물 위에 뜨는 탈것)"
+    },
+    {
+      "id": "house",
+      "ko": "집"
+    },
+    {
+      "id": "tree",
+      "ko": "나무"
+    },
+    {
+      "id": "flower",
+      "ko": "꽃"
+    },
+    {
+      "id": "sun",
+      "ko": "해"
+    },
+    {
+      "id": "moon",
+      "ko": "달"
+    },
+    {
+      "id": "star",
+      "ko": "별"
+    },
+    {
+      "id": "cloud",
+      "ko": "구름"
+    },
+    {
+      "id": "mountain",
+      "ko": "산"
+    },
+    {
+      "id": "fish",
+      "ko": "물고기"
+    },
+    {
+      "id": "cat",
+      "ko": "고양이"
+    },
+    {
+      "id": "dog",
+      "ko": "강아지"
+    },
+    {
+      "id": "bird",
+      "ko": "새"
+    },
+    {
+      "id": "rabbit",
+      "ko": "토끼"
+    },
+    {
+      "id": "turtle",
+      "ko": "거북이"
+    },
+    {
+      "id": "elephant",
+      "ko": "코끼리"
+    },
+    {
+      "id": "lion",
+      "ko": "사자"
+    },
+    {
+      "id": "bear",
+      "ko": "곰"
+    },
+    {
+      "id": "butterfly",
+      "ko": "나비"
+    },
+    {
+      "id": "umbrella",
+      "ko": "우산"
+    },
+    {
+      "id": "clock",
+      "ko": "시계"
+    },
+    {
+      "id": "eyeglasses",
+      "ko": "안경"
+    },
+    {
+      "id": "chair",
+      "ko": "의자"
+    },
+    {
+      "id": "book",
+      "ko": "책"
+    },
+    {
+      "id": "cup",
+      "ko": "컵"
+    },
+    {
+      "id": "key",
+      "ko": "열쇠"
+    },
+    {
+      "id": "telephone",
+      "ko": "전화기",
+      "hint": "전화기"
+    },
+    {
+      "id": "computer",
+      "ko": "컴퓨터",
+      "hint": "컴퓨터 (모니터·노트북)"
+    },
+    {
+      "id": "camera",
+      "ko": "카메라"
+    },
+    {
+      "id": "hat",
+      "ko": "모자"
+    },
+    {
+      "id": "shoe",
+      "ko": "신발"
+    },
+    {
+      "id": "pizza",
+      "ko": "피자"
+    },
+    {
+      "id": "cake",
+      "ko": "케이크"
+    },
+    {
+      "id": "heart",
+      "ko": "하트",
+      "hint": "하트 (♥ 모양)"
+    }
+  ]
+}

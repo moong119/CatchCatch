@@ -207,6 +207,52 @@
         return response;
     }
 
+    // JSON API 호출 (로그인 토큰 자동 첨부). 실패하면 { status, type, message }를 던진다.
+    async function apiRequest(path, options) {
+        options = options || {};
+
+        if (IS_MOCK) {
+            throw {
+                status: 0,
+                type: "backend_required",
+                message: "로컬 테스트 모드에서는 채점·기록 기능을 쓸 수 없습니다. run_local.ps1로 실행해주세요."
+            };
+        }
+
+        const headers = { Accept: "application/json" };
+        const init = { method: options.method || "GET", headers: headers };
+
+        if (options.body !== undefined) {
+            headers["Content-Type"] = "application/json";
+            init.body = JSON.stringify(options.body);
+        }
+
+        let response;
+        try {
+            response = await authFetch(path, init);
+        } catch (error) {
+            throw { status: 0, type: "network_error", message: "서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요." };
+        }
+
+        let body = null;
+        try {
+            body = await response.json();
+        } catch (error) {
+            body = null;
+        }
+
+        if (!response.ok) {
+            const error = (body && body.error) || {};
+            throw {
+                status: response.status,
+                type: error.type || "http_error",
+                message: error.message || "요청을 처리하지 못했습니다. (" + response.status + ")"
+            };
+        }
+
+        return body;
+    }
+
     // ---------- 화면 ----------
 
     const authScreen = document.getElementById("authScreen");
@@ -393,6 +439,7 @@
             return current ? current.token : null;
         },
         authFetch: authFetch,
+        apiRequest: apiRequest,
         logout: logout,
         userScopedKey: userScopedKey
     };

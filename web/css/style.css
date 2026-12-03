@@ -337,6 +337,172 @@ input:focus-visible {
     color: #7048e8;
 }
 
+/* 제출 결과 70:30 배치 */
+.result-layout {
+    display: flex;
+    align-items: stretch;
+    gap: 20px;
+    width: 100%;
+}
+
+.result-image-area {
+    flex: 7;
+    min-width: 0;
+}
+
+.result-image-area h3 {
+    margin-top: 0;
+    color: #7048e8;
+}
+
+.result-image {
+    width: 100%;
+    background-color: white;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+}
+
+.result-prediction-area {
+    flex: 3;
+    min-width: 0;
+    padding: 18px;
+    background-color: #ffffff;
+    border: 1px solid #e0dcf5;
+    border-radius: 10px;
+    text-align: left;
+}
+
+.result-prediction-area h3 {
+    margin-top: 0;
+    color: #7048e8;
+}
+
+.result-waiting {
+    padding: 24px 5px;
+    text-align: center;
+    background-color: #f8f7ff;
+    border-radius: 10px;
+    color: #7048e8;
+    font-weight: bold;
+}
+
+.result-waiting p {
+    margin: 12px 0 0;
+}
+
+.spinner {
+    width: 36px;
+    height: 36px;
+    margin: 0 auto;
+    border: 4px solid #e5ddff;
+    border-top-color: #7048e8;
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner {
+        animation-duration: 2.5s;
+    }
+}
+
+.result-error {
+    padding: 16px 12px;
+    background-color: #fff0f0;
+    color: #c93636;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.result-rule {
+    margin: 16px 0 0;
+    font-size: 12px;
+    color: #888;
+}
+
+/* 합격 / 불합격 */
+.verdict {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 8px;
+    text-align: center;
+    border-radius: 8px;
+}
+
+.verdict strong {
+    font-size: 18px;
+}
+
+.verdict span {
+    font-size: 12px;
+}
+
+.verdict.is-pass {
+    background-color: #e6f7ed;
+    color: #2f9e63;
+}
+
+.verdict.is-fail {
+    background-color: #fff0f0;
+    color: #e05252;
+}
+
+/* 점수 막대 */
+.score-row {
+    margin-top: 15px;
+    font-size: 13px;
+}
+
+.score-row-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 5px;
+    margin-bottom: 7px;
+}
+
+.score-row-label .is-prompt {
+    font-weight: bold;
+    color: #7048e8;
+}
+
+.score-row-label .is-prompt::after {
+    content: " (제시어)";
+    font-weight: normal;
+    font-size: 11px;
+    color: #999;
+}
+
+.score-bar-background {
+    width: 100%;
+    height: 10px;
+    background-color: #eee;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.score-bar {
+    height: 100%;
+    border-radius: 10px;
+    background-color: #a78bfa;
+}
+
+.score-bar.is-first {
+    background-color: #7048e8;
+}
+
+#prompt.prompt-error {
+    color: #e05252;
+    font-size: 20px;
+}
+
 /* ---------- 이전 기록 ---------- */
 .history-search {
     margin: 15px 0;
@@ -844,8 +1010,8 @@ body.drawing-fullscreen {
     }
 
     /* 결과·기록의 70:30 배치를 위아래로 */
-    #result > div {
-        flex-direction: column !important;
+    .result-layout {
+        flex-direction: column;
     }
 
     .history-card {
