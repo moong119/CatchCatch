@@ -203,6 +203,7 @@ def predict(
             log["retry_count"] = attempt - 1
             try:
                 raw = classifier.classify(image.png_bytes, label_set)
+                log["ai_model"] = getattr(classifier, "last_model", classifier.model_name)
                 top3 = validate_ai_output(raw, label_set.ids)
                 break
             except (AiOutputError, InvalidAiOutput) as error:
@@ -246,7 +247,7 @@ def predict(
                 for c in verdict.top3
             ],
             "min_score": settings.pass_min_score,
-            "ai_model": classifier.model_name,
+            "ai_model": log["ai_model"],
             "prompt_version": label_set.prompt_version,
             "latency_ms": latency_ms,
             "created_at": created_at,

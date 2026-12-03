@@ -386,7 +386,7 @@ def test_gemini_falls_back_when_schema_field_unknown(monkeypatch):
     classifier = GeminiClassifier("key", "gemini-test", 5)
     seen = []
 
-    def fake_post(body):
+    def fake_post(body, model=None):
         mode = [k for k in ("responseJsonSchema", "responseSchema") if k in body["generationConfig"]]
         seen.append(mode[0] if mode else "none")
         if mode == ["responseJsonSchema"]:
@@ -410,7 +410,7 @@ def test_gemini_http_errors_map_to_api_errors(monkeypatch, status, error_type, c
     classifier = GeminiClassifier("key", "gemini-test", 5)
     classifier.TRANSIENT_WAIT_SECONDS = 0
 
-    def fake_post(body):
+    def fake_post(body, model=None):
         raise ai_module._GeminiHttpError(status, "error")
 
     monkeypatch.setattr(classifier, "_post", fake_post)
@@ -425,7 +425,7 @@ def test_gemini_retries_when_busy(monkeypatch):
     classifier.TRANSIENT_WAIT_SECONDS = 0
     calls = []
 
-    def fake_post(body):
+    def fake_post(body, model=None):
         calls.append(1)
         if len(calls) < 3:
             raise ai_module._GeminiHttpError(503, "The model is overloaded")
@@ -473,3 +473,77 @@ def test_aws_store_roundtrip():
 
     assert store.delete("user01", "a" * 32)["request_id"] == "a" * 32
     assert store.get_result("user01", "a" * 32) is None
+
+
+# ---------------------------------------------------------------- 기본 모델이 바쁠 때 대체 모델
+
+OK_PAYLOAD = {"candidates": [{"content": {"parts": [{"text": '{"top3": []}'}]}}]}
+
+
+@pytest.fixture
+def fresh_busy_state():
+    ai_module._busy_until.clear()
+    yield
+    ai_module._busy_until.clear()
+
+
+def make_fallback_classifier(monkeypatch, busy_models, calls):
+    classifier = GeminiClassifier("key", "flash", 5, fallback_model="flash-lite")
+    classifier.TRANSIENT_WAIT_SECONDS = 0
+
+    def fake_post(body, model=None):
+        calls.append(model)
+        if model in busy_models:
+            raise ai_module._GeminiHttpError(503, "high demand")
+        return OK_PAYLOAD
+
+    monkeypatch.setattr(classifier, "_post", fake_post)
+    return classifier
+
+
+def test_falls_back_to_lite_when_flash_is_busy(monkeypatch, fresh_busy_state):
+    calls = []
+    classifier = make_fallback_classifier(monkeypatch, {"flash"}, calls)
+
+    assert classifier.classify(b"png", LABELS) == {"top3": []}
+    assert calls == ["flash", "flash-lite"]  # flash는 기다리지 않고 바로 lite로
+    assert classifier.last_model == "flash-lite"
+
+    # 잠시 동안은 flash를 건너뛰고 바로 lite로 보낸다
+    calls.clear()
+    classifier.classify(b"png", LABELS)
+    assert calls == ["flash-lite"]
+
+
+def test_uses_flash_when_not_busy(monkeypatch, fresh_busy_state):
+    calls = []
+    classifier = make_fallback_classifier(monkeypatch, set(), calls)
+
+    classifier.classify(b"png", LABELS)
+    assert calls == ["flash"]
+    assert classifier.last_model == "flash"
+
+
+def test_both_models_busy_returns_503(monkeypatch, fresh_busy_state):
+    calls = []
+    classifier = make_fallback_classifier(monkeypatch, {"flash", "flash-lite"}, calls)
+
+    with pytest.raises(AiError) as caught:
+        classifier.classify(b"png", LABELS)
+    assert (caught.value.error_type, caught.value.status_code) == ("ai_upstream_error", 503)
+    assert calls == ["flash", "flash-lite", "flash-lite", "flash-lite"]  # lite에서만 재시도
+
+
+def test_other_errors_do_not_fall_back(monkeypatch, fresh_busy_state):
+    classifier = GeminiClassifier("key", "flash", 5, fallback_model="flash-lite")
+    calls = []
+
+    def fake_post(body, model=None):
+        calls.append(model)
+        raise ai_module._GeminiHttpError(403, "bad key")
+
+    monkeypatch.setattr(classifier, "_post", fake_post)
+    with pytest.raises(AiError) as caught:
+        classifier.classify(b"png", LABELS)
+    assert caught.value.error_type == "ai_auth_failed"
+    assert calls == ["flash"]

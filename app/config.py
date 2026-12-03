@@ -29,6 +29,7 @@ class Settings:
     gemini_api_key: str
     gemini_api_key_param: str
     gemini_model: str
+    gemini_fallback_model: str
     ai_timeout_seconds: float
     pass_min_score: int
     labels_file: str
@@ -58,6 +59,8 @@ def get_settings() -> Settings:
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         gemini_api_key_param=os.getenv("GEMINI_API_KEY_PARAM", ""),
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
+        # 기본 모델이 붐벼서(503 등) 못 쓸 때 대신 쓰는 모델. 빈 값이면 대체하지 않는다.
+        gemini_fallback_model=os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip(),
         ai_timeout_seconds=float(os.getenv("AI_TIMEOUT_SECONDS", "12")),
         pass_min_score=int(os.getenv("PASS_MIN_SCORE", "50")),
         labels_file=os.getenv("LABELS_FILE", ""),

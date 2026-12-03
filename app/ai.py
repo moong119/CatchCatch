@@ -89,9 +89,11 @@ class GeminiClassifier:
     # (responseJsonSchema → responseSchema → 스키마 없이 JSON만)
     SCHEMA_MODES = ("responseJsonSchema", "responseSchema", "none")
 
-    def __init__(self, api_key: str, model: str, timeout: float) -> None:
+    def __init__(self, api_key: str, model: str, timeout: float, fallback_model: str | None = None) -> None:
         self._api_key = api_key
         self.model_name = model
+        self.fallback_model = fallback_model if fallback_model and fallback_model != model else None
+        self.last_model = model  # 마지막 채점에 실제로 쓴 모델 (기록용)
         self._timeout = timeout
         self._schema_mode_index = 0
 
@@ -119,9 +121,9 @@ class GeminiClassifier:
             "generationConfig": generation_config,
         }
 
-    def _post(self, body: dict) -> dict:
+    def _post(self, body: dict, model: str) -> dict:
         request = urllib.request.Request(
-            GEMINI_ENDPOINT.format(model=self.model_name),
+            GEMINI_ENDPOINT.format(model=model),
             data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json", "x-goog-api-key": self._api_key},
             method="POST",
@@ -140,31 +142,68 @@ class GeminiClassifier:
                 raise AiTimeout() from None
             raise AiError("ai_unreachable", "AI 서버에 연결할 수 없습니다.", 502, str(error.reason)[:300]) from None
 
-    # Gemini가 일시적으로 바쁠 때(500/503) 잠깐 쉬었다가 다시 보내는 횟수
+    # Gemini가 일시적으로 바쁠 때(500/502/503) 잠깐 쉬었다가 다시 보내는 횟수 (마지막 모델에서만)
     TRANSIENT_RETRIES = 2
     TRANSIENT_WAIT_SECONDS = 1.5
+    # 기본 모델이 바쁘다고 답하면 이 시간 동안은 바로 대체 모델로 보낸다 (매번 기다리지 않게)
+    BUSY_COOLDOWN_SECONDS = 60
 
     def classify(self, png_bytes: bytes, label_set: LabelSet) -> dict:
-        transient_left = self.TRANSIENT_RETRIES
+        models = [self.model_name]
+        if self.fallback_model:
+            if _is_busy(self.model_name):
+                models = [self.fallback_model]
+            else:
+                models.append(self.fallback_model)
+
+        for index, model in enumerate(models):
+            is_last = index == len(models) - 1
+            try:
+                payload = self._request(png_bytes, label_set, model, retry_when_busy=is_last)
+            except _GeminiHttpError as error:
+                if error.status in BUSY_STATUSES and not is_last:
+                    _mark_busy(model, self.BUSY_COOLDOWN_SECONDS)
+                    logger.warning("Gemini 모델 %s 이(가) 바빠서 %s 로 넘어갑니다.", model, models[index + 1])
+                    continue
+                raise error.to_ai_error() from None
+
+            self.last_model = model
+            return parse_gemini_response(payload)
+
+        raise AssertionError("unreachable")
+
+    def _request(self, png_bytes: bytes, label_set: LabelSet, model: str, retry_when_busy: bool) -> dict:
+        transient_left = self.TRANSIENT_RETRIES if retry_when_busy else 0
         while True:
             try:
-                payload = self._post(self._body(png_bytes, label_set))
-                break
+                return self._post(self._body(png_bytes, label_set), model)
             except _GeminiHttpError as error:
-                logger.warning("Gemini HTTP %s: %s", error.status, error.detail)
+                logger.warning("Gemini HTTP %s (%s): %s", error.status, model, error.detail)
                 # 스키마 필드를 모르는 모델·버전이면 다음 방식으로 다시 시도
                 if error.status == 400 and self._schema_mode_index < len(self.SCHEMA_MODES) - 1 and (
                     "schema" in error.detail.lower() or "unknown name" in error.detail.lower()
                 ):
                     self._schema_mode_index += 1
                     continue
-                if error.status in (500, 502, 503) and transient_left > 0:
+                if error.status in BUSY_STATUSES and transient_left > 0:
                     transient_left -= 1
                     time.sleep(self.TRANSIENT_WAIT_SECONDS)
                     continue
-                raise error.to_ai_error() from None
+                raise
 
-        return parse_gemini_response(payload)
+
+BUSY_STATUSES = (500, 502, 503)
+
+# 모델별 "바쁨" 표시 (서버 프로세스 안에서 요청끼리 공유)
+_busy_until: dict[str, float] = {}
+
+
+def _is_busy(model: str) -> bool:
+    return time.monotonic() < _busy_until.get(model, 0.0)
+
+
+def _mark_busy(model: str, seconds: float) -> None:
+    _busy_until[model] = time.monotonic() + seconds
 
 
 class _GeminiHttpError(Exception):
@@ -244,7 +283,9 @@ def get_classifier() -> Classifier:
     if not api_key:
         raise AiNotConfigured()
 
-    return GeminiClassifier(api_key, settings.gemini_model, settings.ai_timeout_seconds)
+    return GeminiClassifier(
+        api_key, settings.gemini_model, settings.ai_timeout_seconds, settings.gemini_fallback_model
+    )
 
 
 def get_label_set_dependency() -> LabelSet:
