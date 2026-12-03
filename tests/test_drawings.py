@@ -402,10 +402,13 @@ def test_gemini_falls_back_when_schema_field_unknown(monkeypatch):
     (429, "ai_rate_limited", 503),
     (403, "ai_auth_failed", 500),
     (404, "ai_model_not_found", 500),
-    (500, "ai_upstream_error", 502),
+    (500, "ai_upstream_error", 503),
+    (503, "ai_upstream_error", 503),
+    (418, "ai_upstream_error", 502),
 ])
 def test_gemini_http_errors_map_to_api_errors(monkeypatch, status, error_type, code):
     classifier = GeminiClassifier("key", "gemini-test", 5)
+    classifier.TRANSIENT_WAIT_SECONDS = 0
 
     def fake_post(body):
         raise ai_module._GeminiHttpError(status, "error")
@@ -414,6 +417,23 @@ def test_gemini_http_errors_map_to_api_errors(monkeypatch, status, error_type, c
     with pytest.raises(AiError) as caught:
         classifier.classify(b"png", LABELS)
     assert (caught.value.error_type, caught.value.status_code) == (error_type, code)
+    assert f"HTTP {status}" in caught.value.detail
+
+
+def test_gemini_retries_when_busy(monkeypatch):
+    classifier = GeminiClassifier("key", "gemini-test", 5)
+    classifier.TRANSIENT_WAIT_SECONDS = 0
+    calls = []
+
+    def fake_post(body):
+        calls.append(1)
+        if len(calls) < 3:
+            raise ai_module._GeminiHttpError(503, "The model is overloaded")
+        return {"candidates": [{"content": {"parts": [{"text": '{"top3": []}'}]}}]}
+
+    monkeypatch.setattr(classifier, "_post", fake_post)
+    assert classifier.classify(b"png", LABELS) == {"top3": []}
+    assert len(calls) == 3
 
 
 # ---------------------------------------------------------------- AWS 저장소

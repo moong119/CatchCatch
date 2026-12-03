@@ -212,6 +212,8 @@ def predict(
                 }, ensure_ascii=False))
             except AiError as error:
                 log["ai_latency_ms"] = int((time.perf_counter() - ai_started) * 1000)
+                if error.detail:
+                    log["error_detail"] = error.detail[:300]
                 raise ApiError(error.status_code, error.error_type, error.message) from None
 
         log["ai_latency_ms"] = int((time.perf_counter() - ai_started) * 1000)

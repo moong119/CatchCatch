@@ -10,6 +10,7 @@ AI에는 [제시어 리스트, 그림]만 보낸다. 제시어(정답)는 보내
 import base64
 import hashlib
 import json
+import logging
 import random
 import socket
 import time
@@ -21,17 +22,20 @@ from typing import Protocol
 from app.config import get_gemini_api_key, get_settings
 from app.labels import LabelSet, get_label_set
 
+logger = logging.getLogger("catchcatch.ai")
+
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
 class AiError(Exception):
     """AI 호출 실패. error_type은 API 응답의 error.type으로 쓰인다."""
 
-    def __init__(self, error_type: str, message: str, status_code: int) -> None:
+    def __init__(self, error_type: str, message: str, status_code: int, detail: str | None = None) -> None:
         super().__init__(message)
         self.error_type = error_type
         self.message = message
         self.status_code = status_code
+        self.detail = detail  # 원인(서버 로그용, 사용자에게는 보내지 않음)
 
 
 class AiNotConfigured(AiError):
@@ -134,19 +138,29 @@ class GeminiClassifier:
         except urllib.error.URLError as error:
             if isinstance(error.reason, (TimeoutError, socket.timeout)):
                 raise AiTimeout() from None
-            raise AiError("ai_unreachable", "AI 서버에 연결할 수 없습니다.", 502) from None
+            raise AiError("ai_unreachable", "AI 서버에 연결할 수 없습니다.", 502, str(error.reason)[:300]) from None
+
+    # Gemini가 일시적으로 바쁠 때(500/503) 잠깐 쉬었다가 다시 보내는 횟수
+    TRANSIENT_RETRIES = 2
+    TRANSIENT_WAIT_SECONDS = 1.5
 
     def classify(self, png_bytes: bytes, label_set: LabelSet) -> dict:
+        transient_left = self.TRANSIENT_RETRIES
         while True:
             try:
                 payload = self._post(self._body(png_bytes, label_set))
                 break
             except _GeminiHttpError as error:
+                logger.warning("Gemini HTTP %s: %s", error.status, error.detail)
                 # 스키마 필드를 모르는 모델·버전이면 다음 방식으로 다시 시도
                 if error.status == 400 and self._schema_mode_index < len(self.SCHEMA_MODES) - 1 and (
                     "schema" in error.detail.lower() or "unknown name" in error.detail.lower()
                 ):
                     self._schema_mode_index += 1
+                    continue
+                if error.status in (500, 502, 503) and transient_left > 0:
+                    transient_left -= 1
+                    time.sleep(self.TRANSIENT_WAIT_SECONDS)
                     continue
                 raise error.to_ai_error() from None
 
@@ -160,15 +174,18 @@ class _GeminiHttpError(Exception):
         self.detail = detail
 
     def to_ai_error(self) -> AiError:
+        detail = f"HTTP {self.status}: {self.detail}"
         if self.status == 429:
-            return AiError("ai_rate_limited", "AI 사용량이 많아 잠시 후 다시 시도해주세요.", 503)
+            return AiError("ai_rate_limited", "AI 사용량이 많아 잠시 후 다시 시도해주세요.", 503, detail)
         if self.status in (401, 403):
-            return AiError("ai_auth_failed", "AI API 키가 올바르지 않거나 권한이 없습니다.", 500)
+            return AiError("ai_auth_failed", "AI API 키가 올바르지 않거나 권한이 없습니다.", 500, detail)
         if self.status == 404:
-            return AiError("ai_model_not_found", "AI 모델 이름을 찾을 수 없습니다. GEMINI_MODEL을 확인하세요.", 500)
+            return AiError("ai_model_not_found", "AI 모델 이름을 찾을 수 없습니다. GEMINI_MODEL을 확인하세요.", 500, detail)
         if self.status == 400:
-            return AiError("ai_bad_request", "AI 요청 형식 오류입니다.", 502)
-        return AiError("ai_upstream_error", "AI 서버 오류로 채점하지 못했습니다.", 502)
+            return AiError("ai_bad_request", "AI 요청 형식 오류입니다.", 502, detail)
+        if self.status in (500, 502, 503):
+            return AiError("ai_upstream_error", "AI 서버가 잠시 바빠요. 조금 뒤 다시 제출해주세요.", 503, detail)
+        return AiError("ai_upstream_error", "AI 서버 오류로 채점하지 못했습니다.", 502, detail)
 
 
 def parse_gemini_response(payload: dict) -> dict:
