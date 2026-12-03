@@ -39,6 +39,8 @@
 - 키는 **절대 `web/` 폴더나 GitHub에 넣지 않는다.** 브라우저는 우리 서버만 부르고, 서버가 Gemini를 부른다.
 - 모델 바꾸기: 실행 전에 `$env:GEMINI_MODEL = "gemini-3.5-flash"` (기본값). 404 `ai_model_not_found`가 나면
   https://ai.google.dev/gemini-api/docs/models 에서 지금 쓸 수 있는 이름으로 바꾼다.
+- 기본 모델(`gemini-3.5-flash`)이 붐벼서 503을 돌려주면 **자동으로 `gemini-3.5-flash-lite`로 넘어가** 채점한다.
+  한 번 넘어가면 60초 동안은 바로 lite로 보낸다. 대체 모델 바꾸기: `$env:GEMINI_FALLBACK_MODEL = "모델명"` (빈 값이면 끔)
 - 키 없이 화면 흐름만 보기: `$env:AI_PROVIDER = "fake"; .\run_local.ps1` (가짜 점수로 채점)
 
 ### 채점 규칙 (서버 `app/judge.py`)
@@ -98,6 +100,7 @@ pytest -q
 | `TOKEN_TTL_MINUTES` | 토큰 유효 시간, 기본 720 |
 | `GEMINI_API_KEY_PARAM` | SSM SecureString 이름 (예: `/catchcatch/gemini-api-key`) |
 | `GEMINI_MODEL` | 기본 `gemini-3.5-flash` |
+| `GEMINI_FALLBACK_MODEL` | 기본 모델이 503일 때 쓸 모델, 기본 `gemini-3.5-flash-lite` |
 | `AI_TIMEOUT_SECONDS` | 기본 12 (Lambda 제한 시간은 30초 이상으로) |
 | `PASS_MIN_SCORE` | 기본 50 |
 | `DATA_BUCKET` | 그림·결과 저장 S3 버킷 (`users/{user_id}/{request_id}/drawing.png`, `result.json`) |
