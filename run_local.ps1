@@ -47,10 +47,27 @@ $env:SERVE_WEB = "1"
 $env:JWT_SECRET = (Get-Content $secretFile -Raw).Trim()
 $env:ALLOWED_ORIGINS = "http://localhost:$Port,http://127.0.0.1:$Port"
 
-# 5) 실행 (서버가 뜰 시간을 조금 준 뒤 브라우저를 연다)
+# 5) Gemini API 키 (local_data\gemini-api-key.txt 에 키 한 줄만 넣어 두면 된다)
+#    키 없이 흐름만 보고 싶으면 실행 전에  $env:AI_PROVIDER = "fake"
+$keyFile = "local_data\gemini-api-key.txt"
+if (-not $env:GEMINI_API_KEY -and (Test-Path $keyFile)) {
+    $keyText = Get-Content $keyFile -Raw
+    if ($keyText) { $env:GEMINI_API_KEY = $keyText.Trim() }
+}
+if (-not $env:AI_PROVIDER) { $env:AI_PROVIDER = "gemini" }
+if (-not $env:AI_TIMEOUT_SECONDS) { $env:AI_TIMEOUT_SECONDS = "20" }
+
+if ($env:AI_PROVIDER -eq "gemini" -and -not $env:GEMINI_API_KEY) {
+    Write-Host ""
+    Write-Host "  [주의] Gemini API 키가 없습니다. 채점(제출)하면 '키가 설정되지 않았다'는 오류가 납니다." -ForegroundColor Yellow
+    Write-Host "         $keyFile 파일을 만들고 키 한 줄만 넣은 뒤 다시 실행하세요." -ForegroundColor Yellow
+}
+
+# 6) 실행 (서버가 뜰 시간을 조금 준 뒤 브라우저를 연다)
 Write-Host ""
 Write-Host "  CatchCatch  ->  http://localhost:$Port" -ForegroundColor Green
 Write-Host "  API 문서    ->  http://localhost:$Port/docs"
+Write-Host "  AI          ->  $($env:AI_PROVIDER) $(if ($env:GEMINI_MODEL) { $env:GEMINI_MODEL } else { '(기본 모델)' })"
 Write-Host "  종료        ->  Ctrl + C"
 Write-Host "  ※ 이 창 안을 마우스로 클릭하면 서버가 멈춥니다. 멈추면 Esc를 누르세요."
 Write-Host ""

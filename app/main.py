@@ -19,23 +19,25 @@ from fastapi.staticfiles import StaticFiles
 from mangum import Mangum
 
 from app.auth import router as auth_router
+from app.drawings import router as drawings_router
 from app.config import get_settings
 from app.errors import register_error_handlers
 
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="CatchCatch API", version="0.1.0")
+app = FastAPI(title="CatchCatch API", version="0.2.0")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(get_settings().allowed_origins),
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
 register_error_handlers(app)
 
 app.include_router(auth_router)
+app.include_router(drawings_router)
 
 
 @app.get("/health")
