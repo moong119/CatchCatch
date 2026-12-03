@@ -122,6 +122,7 @@ main {
 
 /* ---------- 캔버스 ---------- */
 .canvas-stage {
+    position: relative;
     width: 100%;
 }
 
@@ -142,7 +143,26 @@ main {
 }
 
 #drawingCanvas.is-eraser {
-    cursor: cell;
+    cursor: none;
+}
+
+/* 지우개 크기 동그라미 (canvas.js가 위치·크기를 맞춘다) */
+.eraser-cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: none;
+    border: 1.5px solid #25283b;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+    background-color: rgba(112, 72, 232, 0.08);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 5;
+}
+
+.eraser-cursor.is-visible {
+    display: block;
 }
 
 /* ---------- 펜 설정 ---------- */

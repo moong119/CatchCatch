@@ -13,11 +13,12 @@ ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
 // ---------- 펜 종류 ----------
 // mode "path":    획 전체를 한 번에 다시 그린다 (반투명이어도 겹친 곳이 진해지지 않음)
 // mode "segment": 움직일 때마다 조각을 이어 그린다 (굵기 변화·질감 표현)
+// rub: true:      한 획 안에서 같은 곳을 다시 문지르면 그 부분이 한 겹 더 진해진다
 const TOOLS = {
     pen: { mode: "path", alpha: 1, widthScale: 1, cap: "round" },
     pencil: { mode: "segment", alpha: 0.55, widthScale: 0.45, cap: "round", texture: true },
     brush: { mode: "segment", alpha: 1, widthScale: 1.6, cap: "round", dynamic: true },
-    highlighter: { mode: "path", alpha: 0.35, widthScale: 3, cap: "butt", composite: "multiply" },
+    highlighter: { mode: "path", alpha: 0.35, widthScale: 3, cap: "butt", composite: "multiply", rub: true },
     spray: { mode: "segment", alpha: 1, widthScale: 3, spray: true },
     eraser: { mode: "segment", alpha: 1, widthScale: 2, cap: "round", erase: true }
 };
@@ -69,6 +70,7 @@ const brushSizeValue = document.getElementById("brushSizeValue");
 brushSize.addEventListener("input", () => {
     brushWidth = Number(brushSize.value);
     brushSizeValue.textContent = brushSize.value + "px";
+    updateEraserCursorSize();
 });
 
 const penColor = document.getElementById("penColor");
@@ -122,6 +124,10 @@ function setTool(tool) {
     });
 
     canvas.classList.toggle("is-eraser", tool === "eraser");
+
+    if (tool !== "eraser") {
+        hideEraserCursor();
+    }
 }
 
 toolButtons.forEach(button => {
@@ -133,6 +139,53 @@ const penOnlyToggle = document.getElementById("penOnlyToggle");
 penOnlyToggle.addEventListener("change", () => {
     penOnly = penOnlyToggle.checked;
 });
+
+// ---------- 지우개 크기 표시 ----------
+// 지우개를 고르면 마우스 커서 자리에 지워지는 크기만큼 동그라미를 보여준다.
+
+const canvasStage = canvas.parentElement;
+const eraserCursor = document.createElement("div");
+
+eraserCursor.className = "eraser-cursor";
+eraserCursor.setAttribute("aria-hidden", "true");
+canvasStage.appendChild(eraserCursor);
+
+function eraserDiameterOnScreen() {
+    const rect = canvas.getBoundingClientRect();
+    const logicalDiameter = brushWidth * TOOLS.eraser.widthScale; // 지우개 선 굵기 = 지워지는 지름
+    return logicalDiameter * (rect.width / LOGICAL_WIDTH);
+}
+
+function updateEraserCursorSize() {
+    const size = Math.max(4, eraserDiameterOnScreen());
+    eraserCursor.style.width = size + "px";
+    eraserCursor.style.height = size + "px";
+}
+
+function moveEraserCursor(e) {
+    if (currentTool !== "eraser") return;
+
+    const stageRect = canvasStage.getBoundingClientRect();
+
+    updateEraserCursorSize();
+    eraserCursor.style.left = (e.clientX - stageRect.left) + "px";
+    eraserCursor.style.top = (e.clientY - stageRect.top) + "px";
+    eraserCursor.classList.add("is-visible");
+}
+
+function hideEraserCursor() {
+    eraserCursor.classList.remove("is-visible");
+}
+
+canvas.addEventListener("pointerenter", moveEraserCursor);
+canvas.addEventListener("pointermove", moveEraserCursor);
+canvas.addEventListener("pointerdown", moveEraserCursor);
+canvas.addEventListener("pointerleave", hideEraserCursor);
+canvas.addEventListener("pointerup", (e) => {
+    // 손가락은 떼면 위치가 없으니 숨긴다 (마우스·펜은 계속 보여줌)
+    if (e.pointerType === "touch") hideEraserCursor();
+});
+window.addEventListener("resize", updateEraserCursorSize);
 
 setColor(penColorValue);
 setTool("pen");
@@ -289,10 +342,36 @@ function makePoint(e) {
     };
 }
 
+// 형광펜 문지르기: 새 점이 지금 겹(layer)의 예전 부분 위로 돌아왔는지 본다.
+// 바로 직전 구간(굵기의 1.5배 거리 이내)은 원래 붙어 있으니 빼고 확인한다.
+function overlapsCurrentLayer(point, tool) {
+    if (strokePoints.length < 2) return false;
+
+    const width = brushWidth * tool.widthScale;
+    const last = strokePoints[strokePoints.length - 1];
+    const currentDistance = last.distance + Math.hypot(point.x - last.x, point.y - last.y);
+
+    return strokePoints.some(p =>
+        currentDistance - p.distance > width * 1.5 &&
+        Math.hypot(p.x - point.x, p.y - point.y) < width * 0.5
+    );
+}
+
 function addPoint(point) {
     const tool = TOOLS[currentTool];
 
     if (tool.mode === "path") {
+        if (tool.rub && overlapsCurrentLayer(point, tool)) {
+            // 지금까지 칠한 겹을 확정하고, 그 위에 새 겹을 시작한다 → 겹친 곳이 진해진다
+            strokeSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            strokePoints = [strokePoints[strokePoints.length - 1]];
+        }
+
+        const previous = strokePoints[strokePoints.length - 1];
+        point.distance = previous
+            ? previous.distance + Math.hypot(point.x - previous.x, point.y - previous.y)
+            : 0;
+
         strokePoints.push(point);
         redrawPathStroke(tool);
     } else {
