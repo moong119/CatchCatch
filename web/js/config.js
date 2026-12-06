@@ -4,7 +4,7 @@
 //   - 배포 후에는 API Gateway 주소를 넣는다.
 //     예: "https://abc123.execute-api.ap-northeast-2.amazonaws.com"
 window.CATCHCATCH_CONFIG = {
-    API_BASE_URL: "",
+    API_BASE_URL: "https://ukg0ie96qe.execute-api.ap-northeast-2.amazonaws.com",
 
     // 캔버스 논리 크기 (제출 이미지 크기와 같다)
     CANVAS_LOGICAL_WIDTH: 700,
