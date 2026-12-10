@@ -1,4 +1,6 @@
-"""1단계: Quick, Draw! 평가 그림 만들기 (제시어 40개 × 10장 = 400장)
+"""1단계: Quick, Draw! 평가 그림 만들기 (제시어 39개 × 10장 = 390장)
+
+하트(heart)는 Quick, Draw!에 없는 클래스라 이 평가에서 뺀다 (직접 그린 그림 평가에는 포함).
 
 Google Quick, Draw! 데이터(CC BY 4.0)는 그림 파일이 아니라 '펜이 지나간 좌표'다.
 제시어마다 데이터 앞부분만 내려받아, Google 모델이 알아본(recognized) 그림 중 10장을
@@ -27,9 +29,11 @@ from eval.common import QUICKDRAW_DIR, ROOT, SEED
 DATA_URL = "https://storage.googleapis.com/quickdraw_dataset/full/simplified/{name}.ndjson"
 
 # 우리 제시어 id → Quick, Draw! 클래스 이름 (이름이 다른 것만)
+# None = Quick, Draw!에 해당 클래스가 없어 이 평가에서 뺀다 (AI가 고르는 목록에는 그대로 40개)
 QUICKDRAW_NAMES = {
     "boat": "sailboat",
     "turtle": "sea turtle",
+    "heart": None,
 }
 
 CANVAS_W, CANVAS_H = 700, 400   # 우리 캔버스 크기
@@ -101,12 +105,27 @@ def main() -> None:
     label_ids = load_label_ids()
     QUICKDRAW_DIR.mkdir(parents=True, exist_ok=True)
     manifest_rows = []
+    skipped = []
 
     for index, label in enumerate(label_ids):
         name = QUICKDRAW_NAMES.get(label, label)
         folder = QUICKDRAW_DIR / label
-        print(f"[{index + 1:2d}/{len(label_ids)}] {label} ({name})")
+        meta_path = folder / "meta.json"
 
+        if name is None:
+            print(f"[{index + 1:2d}/{len(label_ids)}] {label} → Quick, Draw!에 없는 클래스라 건너뜀")
+            skipped.append(label)
+            continue
+
+        if meta_path.exists():
+            # 이미 만든 클래스는 다시 받지 않는다
+            rows = json.loads(meta_path.read_text(encoding="utf-8"))
+            if len(rows) == args.per_class and all((QUICKDRAW_DIR / row["file"]).exists() for row in rows):
+                print(f"[{index + 1:2d}/{len(label_ids)}] {label} ({name}) 이미 있음")
+                manifest_rows.extend(rows)
+                continue
+
+        print(f"[{index + 1:2d}/{len(label_ids)}] {label} ({name})")
         drawings = [d for d in download_head(name) if d.get("recognized")]
         if len(drawings) < args.per_class:
             raise SystemExit(f"  '{name}' 그림이 부족합니다: {len(drawings)}장")
@@ -114,16 +133,19 @@ def main() -> None:
         picked = random.Random(SEED + index).sample(drawings, args.per_class)
         folder.mkdir(parents=True, exist_ok=True)
 
+        rows = []
         for k, drawing in enumerate(picked):
             file_name = f"{label}_{k:02d}.png"
             render(drawing["drawing"]).save(folder / file_name)
-            manifest_rows.append({
+            rows.append({
                 "file": f"{label}/{file_name}",
                 "label": label,
                 "quickdraw_class": name,
                 "key_id": drawing.get("key_id", ""),
                 "countrycode": drawing.get("countrycode", ""),
             })
+        meta_path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        manifest_rows.extend(rows)
 
     with (QUICKDRAW_DIR / "manifest.csv").open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=list(manifest_rows[0].keys()))
@@ -131,6 +153,8 @@ def main() -> None:
         writer.writerows(manifest_rows)
 
     print(f"\n완료: {len(manifest_rows)}장 → {QUICKDRAW_DIR}")
+    if skipped:
+        print(f"Quick, Draw!에 없어서 뺀 제시어: {', '.join(skipped)}")
 
 
 if __name__ == "__main__":

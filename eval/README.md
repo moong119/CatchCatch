@@ -4,9 +4,9 @@
 
 | 지표 | 데이터 | 목표 |
 |---|---|---|
-| ① top-1 정확도 | Quick, Draw! 400장 (제시어 40개 × 10장) | 70% 이상 |
+| ① top-1 정확도 | Quick, Draw! 390장 (제시어 39개 × 10장) | 70% 이상 |
 | ② 정답 제시어 합격률 | 직접 그린 80장 (배포된 서비스에서 제출) | 70% 이상 |
-| ③ 오합격률 | 400장 각각에 틀린 제시어 1개를 붙여 판정 | 5% 이하 |
+| ③ 오합격률 | 390장 각각에 틀린 제시어 1개를 붙여 판정 | 5% 이하 |
 | ④ 출력 검증 통과율 | 모든 요청의 첫 응답 (재요청 전) | 98% 이상 |
 | ⑤ 판정 일관성 | 20장 × 5회 | 90% 이상 |
 | ⑥ 응답 시간 p95 | 직접 그린 80장의 서버 처리 시간 | 5초 이하 |
@@ -16,13 +16,13 @@
 ## 실행 순서 (저장소 맨 위 폴더, PowerShell)
 
 ```powershell
-# 1. Quick, Draw! 평가 그림 400장 만들기 (몇 분)
+# 1. Quick, Draw! 평가 그림 390장 만들기 (몇 분)
 .\.venv\Scripts\python.exe -m eval.prepare_quickdraw
 
 # 2. 키 없이 흐름만 시험 (선택)
 .\.venv\Scripts\python.exe -m eval.run_eval --fake --limit 5
 
-# 3. 실제 채점: 400장 + 일관성 100회 = 약 500회 호출 (끊겨도 다시 실행하면 이어서 함)
+# 3. 실제 채점: 390장 + 일관성 100회 = 약 490회 호출 (끊겨도 다시 실행하면 이어서 함)
 .\.venv\Scripts\python.exe -m eval.run_eval
 
 # 4. 배포된 서비스에서 직접 그린 그림과 결과 받기 (계정마다)
@@ -48,4 +48,4 @@ filter ispresent(LatencyMs)
 ## 데이터 출처
 
 Quick, Draw! Dataset (Google, CC BY 4.0) — https://github.com/googlecreativelab/quickdraw-dataset  
-제시어 40개 중 `boat`는 `sailboat`, `turtle`은 `sea turtle` 클래스를 쓴다. Google 모델이 알아본(`recognized`) 그림 중에서 뽑았다.
+제시어 40개 중 `boat`는 `sailboat`, `turtle`은 `sea turtle` 클래스를 쓰고, `heart`는 Quick, Draw!에 없어 이 평가에서 뺐다(AI가 고르는 목록에는 40개 그대로, 직접 그린 그림 평가에는 포함). Google 모델이 알아본(`recognized`) 그림 중에서 뽑았다.
