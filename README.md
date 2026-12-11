@@ -10,6 +10,9 @@
 | `web/` | 프론트엔드 (S3 정적 웹 호스팅) |
 | `app/` | 백엔드 API (FastAPI → Lambda + Mangum) |
 | `tests/` | 백엔드 테스트 (pytest) |
+| `prompts/` | 제시어 목록(`labels_v1.json`)과 AI 지시문(`classify_v1.txt`) |
+| `eval/` | AI 품질 평가 스크립트와 결과 |
+| `run_local.ps1`, `run_local.sh` | 로컬 실행 스크립트 (백엔드가 화면까지 함께 제공) |
 
 ## 로컬 실행 (한 번에)
 
@@ -37,7 +40,8 @@
 3. 서버를 껐다 다시 켠다 (`Ctrl + C` → `.\run_local.ps1`).
 
 - 키는 **절대 `web/` 폴더나 GitHub에 넣지 않는다.** 브라우저는 우리 서버만 부르고, 서버가 Gemini를 부른다.
-- 모델 바꾸기: 실행 전에 `$env:GEMINI_MODEL = "gemini-3.5-flash"` (기본값은 빠른 `gemini-3.5-flash-lite`. flash는 더 정확하지만 느리다). 404 `ai_model_not_found`가 나면
+- 기본 모델은 `gemini-3.5-flash-lite`다. `gemini-3.5-flash`는 혼잡(503)과 응답 지연이 잦아 lite를 기본으로 쓴다.
+  모델 바꾸기: 실행 전에 `$env:GEMINI_MODEL = "모델명"`. 404 `ai_model_not_found`가 나면
   https://ai.google.dev/gemini-api/docs/models 에서 지금 쓸 수 있는 이름으로 바꾼다.
 - 기본 모델이 붐벼서 503을 돌려줄 때 다른 모델로 넘어가게 하려면 `$env:GEMINI_FALLBACK_MODEL = "모델명"` (기본은 꺼짐).
   켜 두면 한 번 넘어간 뒤 60초 동안은 바로 대체 모델로 보낸다.
@@ -63,14 +67,14 @@ python -m http.server 5500   # http://localhost:5500
 `web/js/config.js`의 `API_BASE_URL`이 비어 있으면 **로컬 테스트 모드**로 동작한다.
 회원가입·로그인 정보가 브라우저(localStorage)에만 저장된다.
 
-### 테스트
+## 테스트
 
 ```bash
 pip install -r app/requirements-dev.txt
 pytest -q
 ```
 
-### API
+## API
 
 | API | 설명 | 응답 |
 |---|---|---|
@@ -89,7 +93,7 @@ pytest -q
 - 오류 형식: `{"error": {"type": "...", "message": "..."}}`
 - 비밀번호는 bcrypt 해시로만 저장하고, 로그에는 비밀번호·토큰을 남기지 않는다.
 
-### Lambda 배포 시 환경 변수
+## Lambda 배포 시 환경 변수
 
 | 이름 | 값 |
 |---|---|
@@ -110,7 +114,8 @@ pytest -q
 - 핸들러: `app.main.handler`
 - zip에 **`app/`와 함께 `prompts/` 폴더도 넣어야 한다** (제시어 목록·지시문을 거기서 읽음)
 - `bcrypt`, `Pillow`는 네이티브 라이브러리라 Lambda(Linux x86_64 / arm64)용으로 패키징해야 한다.
-  예: `pip install -r app/requirements.txt --platform manylinux2014_x86_64 --only-binary=:all: -t package/`
+    예: `pip install -r app/requirements.txt --target build --platform manylinux2014_x86_64 --implementation cp --python-version 3.12 --only-binary=:all:`
+  그다음 `app/`, `prompts/`를 `build/` 안에 복사하고, `build/` **안의 내용물**을 zip으로 묶는다.
 - Lambda 실행 역할 권한:
   - `dynamodb:GetItem`, `PutItem`, `DeleteItem` (doodle-users, doodle-requests, doodle-image-hashes)
   - `s3:GetObject`, `PutObject`, `DeleteObject` (`DATA_BUCKET/users/*`), `s3:ListBucket` (`DATA_BUCKET`)
